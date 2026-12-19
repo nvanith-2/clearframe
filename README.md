@@ -1,6 +1,6 @@
 # Clearframe
 
-Clearframe removes background noise from speech recordings. General Noise uses pretrained RNNoise, and Steady Noise estimates a noise profile from a short section of the recording. Both run locally in a Web Worker. Compare synchronized playback and download a 48 kHz mono WAV. [Live demo](https://nvanith-2.github.io/clearframe/)
+Clearframe reduces background noise in speech recordings. Its default **Voice clarity** mode combines two pretrained speech models, DeepFilterNet3 and GTCRN. All processing happens locally in a Web Worker. Compare synchronized playback, adjust the strength and download a 48 kHz mono WAV. [Live demo](https://nvanith-2.github.io/clearframe/)
 
 ## Run the demo
 
@@ -10,18 +10,20 @@ Click anywhere in the **Choose audio** area or drop a recording there. Opening `
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-The included ten-second sample mixes a public speech recording with generated fan noise. It starts in **Steady noise** using the noise-only opening. Press **Play**, switch between **Original** and **Enhanced** at the same point, and select **Download WAV**. Choose **General noise** to hear the same clip processed with RNNoise.
+The ten-second demo mixes public speech with generated fan noise. Press **Play** and switch between **Original** and **Enhanced** during a quiet passage. **Voice clarity** starts at 95% strength. If speech sounds faint, try 80% to mix in more of the original. The preview and **Download WAV** both update when you release the slider. Start with the original recording each time. Filtering a previous export again can erase quiet words.
 
-For your own recording, choose or drop a clip to run General Noise. For a consistent fan or hum, select **Steady noise**, move the playback slider to the start of a 0.35-second stretch containing background noise alone, and select **Use noise at playhead**. Speech in the profile can be attenuated along with the noise. Clips can be up to 90 seconds and 30 MB. WAV, MP3, M4A, and FLAC decoding depend on the browser.
+**General noise** uses the smaller RNNoise model. For a consistent fan or hum, select **Steady noise**, move the playback slider to the start of a 0.35-second stretch containing background noise alone, and select **Use noise at playhead**. Speech in the profile can be attenuated along with the noise. Clips can be up to 90 seconds and 30 MB. WAV, MP3, M4A, and FLAC decoding depend on the browser.
 
 The demo needs a static HTTP server and a modern browser. The JavaScript, model, and sample files are bundled together, so the app uses no API key or remote inference service. To add a live link to a portfolio, serve this directory on a static host that supports JavaScript modules and keep the relative paths intact.
 
 ## How inference works
 
 1. **Decode and resample.** Web Audio decodes the file and resamples it to 48 kHz. Multichannel input is averaged to mono.
-2. **Reduce noise.** General Noise scales normalized samples to RNNoise's PCM amplitude range and feeds 480 samples per frame. RNNoise v0.1 combines DSP with a recurrent neural network that predicts suppression gains across frequency bands. Its state persists across one clip and resets between clips. Steady Noise estimates background power per frequency bin from the selected interval, suppresses that profile in overlapping FFT windows, and attenuates low-energy gaps using the residual noise level. [RNNoise paper](https://arxiv.org/abs/1709.08243)
-3. **Align both tracks.** The RNNoise wrapper skips the first output frame, supplies a final zero frame to flush overlap-add synthesis, and trims the padded output to the original sample count. Steady Noise reconstructs audio at the original sample positions. Both waveforms use the same amplitude scale, and both playback versions use the same clock position.
-4. **Export.** The browser encodes the enhanced signal as 16-bit PCM WAV. The processing time shown in the app measures the algorithm after initialization.
+2. **Run two independent estimates.** Both models receive the original recording. DeepFilterNet3 processes full-band audio in 480-sample hops. GTCRN's adapter takes 768 samples at 48 kHz and runs the network at 16 kHz. The app downloads about 18 MB of model and runtime assets on first use. If one fails to load, the app can use the other. If neither loads, it tries RNNoise. The Method field shows what ran.
+3. **Align and blend.** The worker flushes the tails and compensates for 1,440 samples of delay in DeepFilterNet3 and 890 samples in GTCRN. The mix uses 60% DeepFilterNet3 and 40% GTCRN. The worker estimates level loss in stronger speech blocks and applies a bounded, smoothed gain to help quieter syllables. Peak limiting keeps headroom.
+4. **Preview and export.** The strength slider blends the result with the aligned original without running inference again. Both waveforms use the same scale and playback position. The browser encodes the selected blend as 16-bit PCM WAV. The displayed processing time covers the denoising function, including per-clip state creation, and excludes asset loading, decoding, the slider mix and export.
+
+The two other modes run independently. [RNNoise](https://arxiv.org/abs/1709.08243) predicts suppression gains across frequency bands in 480-sample frames. Steady noise estimates background power per frequency bin from a selected interval, filters overlapping FFT windows and attenuates gaps.
 
 The model is designed for speech. Music, overlapping voices, reverb, and very quiet speech can produce artifacts. Mono downmixing can also attenuate sounds recorded out of phase between channels.
 
@@ -35,34 +37,45 @@ node scripts/benchmark.js
 node scripts/benchmark.js --json
 ```
 
-The benchmark mixes three LibriSpeech `test-clean` recordings from different speakers with three generated noise profiles at −5, 0, and +5 dB input SNR. Mixtures use seeded noise and include 400 ms of noise before and after the speech excerpt. It compares the raw mixture, an RMS noise gate, and both modes from the app. The noise gate and Steady Noise use the noise-only opening for calibration. SI-SDR compares the output with the time-aligned clean reference. Positive changes indicate less distortion relative to the noisy input. [SI-SDR paper](https://arxiv.org/abs/1811.02508)
+The benchmark mixes three LibriSpeech `test-clean` recordings from different speakers with three generated noise profiles at −5, 0, and +5 dB input SNR. Mixtures use seeded noise and include 400 ms of noise before and after the speech excerpt. It compares the raw mixture, an RMS noise gate and all three modes with their default strengths. The gate and Steady noise use the noise-only opening for calibration. [SI-SDR](https://arxiv.org/abs/1811.02508) compares each output with the time-aligned clean reference. Positive changes indicate less distortion relative to the noisy input.
 
-| Generated background | Cases | Gate mean SI-SDR change | RNNoise mean SI-SDR change | Steady Noise mean SI-SDR change |
-| --- | ---: | ---: | ---: | ---: |
-| Fan | 9 | +2.95 dB | +4.35 dB | +7.63 dB |
-| Typing | 9 | −3.12 dB | +7.34 dB | +1.04 dB |
-| Traffic | 9 | +1.10 dB | +5.64 dB | +6.84 dB |
-| Overall | 27 | +0.31 dB | +5.77 dB | +5.17 dB |
+| Mean SI-SDR change | Cases | Gate | RNNoise | Steady noise | Voice clarity |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fan | 9 | +2.95 dB | +4.35 dB | +7.63 dB | +8.42 dB |
+| Typing | 9 | −3.12 dB | +7.34 dB | +1.04 dB | +10.40 dB |
+| Traffic | 9 | +1.10 dB | +5.64 dB | +6.84 dB | +9.81 dB |
+| Overall | 27 | +0.31 dB | +5.77 dB | +5.17 dB | **+9.54 dB** |
 
-On the built-in fan sample, Steady Noise improved SI-SDR by +8.38 dB, compared with +3.34 dB for RNNoise. Across the generated typing cases, RNNoise retained the larger improvement.
+On the built-in fan sample, Steady noise had a slightly higher SI-SDR gain (+8.38 vs +8.21 dB). Voice clarity retained more quiet speech. In 100 ms blocks 15–30 dB below the loudest clean block, projecting the output onto the reference gave about −2.2 dB of speech attenuation for Voice clarity and −5.2 dB for Steady noise. This check complements SI-SDR, which ignores overall gain.
 
-The smallest RNNoise improvement was +0.02 dB on the +5 dB traffic mixture of clip `6930-76324-0011`. The average real-time factor was 0.007 on an Apple M5 with Node.js 24.22.3, or roughly 70 ms of inference for ten seconds of audio. Timing excludes decoding, model initialization, and export. This small synthetic benchmark measures signal reconstruction. Real recordings and listener ratings would test how well the results generalize to perceived quality and intelligibility.
+For a separate intelligibility check, the optional Python script evaluates the 16-bit WAV exports against the clean reference using [pystoi](https://github.com/mpariente/pystoi). Mean STOI was 0.750 for noisy input, 0.811 for RNNoise, 0.714 for Steady noise and 0.853 for Voice clarity. Higher is better. STOI estimates intelligibility and does not measure the percentage of words understood.
+
+```bash
+python3 -m pip install pystoi==0.4.1
+python3 scripts/intelligibility.py
+```
+
+These are development results on a small set of simulated mixtures used for tuning. Recordings from unseen environments and human listening tests are still needed to evaluate real-world quality.
 
 ## Portfolio copy
 
 **Project description**
 
-Clearframe is a browser-based speech enhancement app that runs pretrained RNNoise locally with WebAssembly. It lets users compare the same moment before and after denoising and download the enhanced recording. I evaluated the model against an RMS noise gate on 27 synthetic speech mixtures and measured a mean improvement of 5.77 dB SI-SDR over the noisy input.
+Clearframe runs two pretrained speech enhancement models locally in the browser using WebAssembly. I aligned and blended their outputs, added adjustable noise reduction and built synchronized playback for comparing quiet passages. I evaluated the pipeline on 27 synthetic mixtures and measured a mean SI-SDR gain of 9.54 dB over the noisy input.
 
 **Resume bullet**
 
-> Built a browser-based speech enhancement pipeline using pretrained RNNoise and WebAssembly, with synchronized A/B playback and WAV export. Benchmarked 27 controlled noise mixtures and measured a mean +5.77 dB SI-SDR improvement over noisy input versus +0.31 dB for an RMS noise gate.
+> Built a browser-based speech enhancement pipeline with DeepFilterNet3, GTCRN and WebAssembly. Achieved a mean SI-SDR gain of 9.54 dB over noisy input on 27 synthetic mixtures, compared with 5.77 dB for RNNoise.
 
 **Interview demo**
 
-Play the fan-noise sample and switch versions during speech. Explain why the 10 ms frames share recurrent state, why the implementation flushes the final frame, and how alignment affects SI-SDR. Walk through the traffic case with almost no improvement and describe how you would use real recordings and listener ratings to evaluate it further.
+Play the fan sample and switch versions during a quiet phrase. Explain how model delay affects blending, why two passes over the same audio can weaken speech, and how the quiet-speech check complements SI-SDR.
 
 ## Credits
+
+The [DeepFilterNet3 model](https://github.com/Rikorose/DeepFilterNet/tree/main/models) is the original ONNX archive stored with a `.bin` extension. Its SHA-256 is `c94d91f70911001c946e0fabb4aa9adc37045f45a03b56008cb0c8244cb63616`. The [Mezon bindings](https://github.com/mezonai/mezon-noise-suppression/blob/b36d52bbd5a6d9a466fb7743263d4940f4ca9370/src/df3/df.js) use a fresh synchronous Wasm instance for each clip. The [compatible v2 Wasm binary](https://github.com/boredland/noise/blob/711c6db41c20f47e49ee6d699d32af8822b0637a/public/model/v2/pkg/df_bg.wasm) and MIT notices are bundled locally.
+
+[GTCRN](https://github.com/Xiaobin-Rong/gtcrn) uses [@sapphi-red/gtcrn-wasm](https://github.com/sapphi-red/gtcrn-wasm) version 0.0.3. The wrapper, model and pffft notices are in `vendor/gtcrn/`.
 
 The app uses Jitsi's RNNoise v0.1 WebAssembly build pinned to `cb529a59a8478fe604e57986fc96afdaecfa6fb7`. Jitsi's Apache 2.0 and Xiph.Org's BSD-3-Clause notices are included in `vendor/rnnoise/`. [Pinned Jitsi source](https://github.com/jitsi/rnnoise-wasm/tree/cb529a59a8478fe604e57986fc96afdaecfa6fb7) · [Xiph.Org RNNoise](https://github.com/xiph/rnnoise/tree/v0.1)
 

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f5ef">
-    <meta name="description" content="Remove background noise from a speech recording with RNNoise, right in your browser.">
+    <meta name="description" content="Reduce background noise in speech and adjust the strength while comparing recordings, right in your browser.">
     <title>Clearframe — AI audio noise remover</title>
     <link rel="stylesheet" href="style.css">
   </head>
@@ -49,10 +49,12 @@
               <p class="asset-detail" id="asset-detail"></p>
             </div>
           </div>
+          <p id="repeat-warning" class="feedback" hidden>This looks like an enhanced file. Start with the original recording to avoid losing more speech.</p>
           <button class="text-button" id="sample" type="button">Load the sample clip <span aria-hidden="true">↗</span></button>
           <div class="mode-settings">
             <label for="mode">Noise reduction</label>
             <select id="mode" disabled>
+              <option value="voice">Voice clarity</option>
               <option value="general">General noise</option>
               <option value="steady" id="steady-option">Steady noise</option>
             </select>
@@ -95,6 +97,12 @@
               <button id="cleaned" type="button" aria-pressed="false" disabled>Enhanced</button>
             </div>
           </div>
+          <div class="strength">
+            <label for="strength">Noise reduction strength</label>
+            <output id="strength-value" for="strength"></output>
+            <input type="range" id="strength" min="0" max="100" step="1" value="95" aria-describedby="strength-help" disabled>
+            <p id="strength-help">Lower the strength if words sound faint. The WAV uses this setting.</p>
+          </div>
         </section>
       </div>
 
@@ -108,7 +116,7 @@
 
     <footer class="shell footer">
       <span>Sample speech from <a href="https://www.openslr.org/12">LibriSpeech</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
-      <a href="https://github.com/xiph/rnnoise">About RNNoise <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/nvanith-2/clearframe#how-inference-works">How it works <span aria-hidden="true">↗</span></a>
     </footer>
     <script>
       const launcher = document.getElementById('launcher');

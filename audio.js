@@ -1,8 +1,21 @@
 export const SAMPLE_RATE = 48_000;
+export const DEFAULT_STRENGTH = 95;
 export const FRAME_SIZE = 480;
 export const PRE_ROLL = SAMPLE_RATE * 0.4;
 export const NOISE_PROFILE_LENGTH = SAMPLE_RATE * 0.35;
 export const NOISE_TYPES = ['Fan', 'Typing', 'Traffic'];
+
+export function mixEnhancement(original, filtered, strength) {
+  if (original.length !== filtered.length || !(strength >= 0 && strength <= 100)) {
+    throw new RangeError('Expected aligned audio and a strength between 0 and 100.');
+  }
+  const wet = strength / 100;
+  const output = new Float32Array(original.length);
+  for (let i = 0; i < output.length; i++) {
+    output[i] = Math.max(-1, Math.min(1, original[i] * (1 - wet) + filtered[i] * wet));
+  }
+  return output;
+}
 
 export function mixNoise(speech, kind, targetSnr, seed) {
   const clean = new Float32Array(speech.length + PRE_ROLL * 2);

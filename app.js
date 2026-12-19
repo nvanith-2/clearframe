@@ -1,4 +1,4 @@
-import { encodeWav, mixNoise, NOISE_PROFILE_LENGTH, SAMPLE_RATE } from './audio.js';
+import { DEFAULT_STRENGTH, encodeWav, mixEnhancement, mixNoise, NOISE_PROFILE_LENGTH, SAMPLE_RATE } from './audio.js';
 
 const MAX_SECONDS = 90;
 const MAX_BYTES = 30_000_000;
@@ -9,6 +9,7 @@ const elements = Object.fromEntries([
   'play', 'seek', 'elapsed', 'duration', 'original', 'cleaned', 'download', 'processing',
   'original-wave', 'cleaned-wave', 'original-track', 'cleaned-track',
   'mode', 'steady-option', 'profile-controls', 'capture', 'method',
+  'strength', 'strength-value', 'repeat-warning',
 ].map(id => [id, document.getElementById(id)]));
 const tracks = document.querySelector('.tracks');
 
@@ -52,7 +53,7 @@ function enhance(samples, mode, profileStart, signal) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./denoise.worker.js', import.meta.url), { type: 'module' });
     const cancel = () => finish(reject, signal.reason);
-    const timer = setTimeout(() => finish(reject, new Error('Processing timed out. Try a shorter clip.')), 60_000);
+    const timer = setTimeout(() => finish(reject, new Error('Processing timed out. Try General noise or a shorter clip.')), 120_000);
     function finish(callback, value) {
       clearTimeout(timer);
       signal.removeEventListener('abort', cancel);
@@ -87,7 +88,9 @@ function beginOperation() {
 }
 
 function clearEnhancement() {
+  clip.filtered = null;
   clip.cleaned = null;
+  elements.method.textContent = '—';
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = undefined;
   elements.download.removeAttribute('href');
@@ -103,7 +106,9 @@ async function loadClip(file) {
   clip = { original: null, cleaned: null, isSample: !file };
   clearEnhancement();
   elements.asset.hidden = true;
-  elements.mode.value = clip.isSample ? 'steady' : 'general';
+  elements['repeat-warning'].hidden = true;
+  elements.mode.value = 'voice';
+  resetStrength();
   updateControls();
   renderWaves();
   status(file ? `Reading ${file.name}…` : 'Loading sample clip…');
@@ -127,6 +132,7 @@ async function loadClip(file) {
     elements['asset-name'].title = label;
     elements['asset-detail'].textContent = `${duration().toFixed(1)} s · ${file ? 'Local file' : 'Sample clip'}`;
     elements.asset.hidden = false;
+    elements['repeat-warning'].hidden = !/-(enhanced|voice-clarity)(?:\s*\(\d+\))?$/i.test(clip.stem);
     void processClip(elements.mode.value, 0);
   } catch (error) {
     if (!signal.aborted) status(error.message || 'Could not read this audio.', true);
@@ -145,29 +151,55 @@ function resetProcessing() {
 
 async function processClip(mode, profileStart) {
   const signal = resetProcessing();
-  status('Removing background noise…');
+  status(mode === 'voice' ? 'Enhancing speech on this device…' : 'Removing background noise…');
   try {
     const result = await enhance(clip.original, mode, profileStart, signal);
     if (signal.aborted) return;
-    clip.cleaned = result.samples;
+    clip.filtered = result.samples;
+    elements.method.textContent = result.method;
     elements.processing.textContent = result.elapsed < 1000
       ? `${Math.round(result.elapsed)} ms` : `${(result.elapsed / 1000).toFixed(2)} s`;
-    const suffix = mode === 'steady' ? 'steady-enhanced' : 'enhanced';
-    downloadUrl = URL.createObjectURL(new Blob([encodeWav(clip.cleaned)], { type: 'audio/wav' }));
-    elements.download.href = downloadUrl;
-    elements.download.download = `${clip.stem}-${suffix}.wav`;
-    elements.download.removeAttribute('aria-disabled');
-    updateControls();
-    renderWaves();
-    status('Enhanced audio is ready.');
+    applyStrength(!player);
+    status(result.fallback ? 'Voice clarity unavailable. Used RNNoise instead.' : 'Enhanced audio is ready.');
   } catch (error) {
     if (!signal.aborted) status(error.message || 'Could not process this audio.', true);
   }
 }
 
+function showStrength() {
+  const label = `${elements.strength.value}%`;
+  elements['strength-value'].value = label;
+  elements.strength.setAttribute('aria-valuetext', label);
+}
+
+function resetStrength() {
+  elements.strength.value = elements.mode.value === 'voice' ? DEFAULT_STRENGTH : 100;
+  showStrength();
+}
+
+function applyStrength(preview) {
+  if (!clip.filtered) return;
+  const resume = preview && Boolean(player);
+  if (preview) {
+    stopPlayback();
+    version = 'cleaned';
+  }
+  clip.cleaned = mixEnhancement(clip.original, clip.filtered, elements.strength.valueAsNumber);
+  if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  const suffix = { steady: 'steady-enhanced', voice: 'voice-clarity', general: 'enhanced' }[elements.mode.value];
+  downloadUrl = URL.createObjectURL(new Blob([encodeWav(clip.cleaned)], { type: 'audio/wav' }));
+  elements.download.href = downloadUrl;
+  elements.download.download = `${clip.stem}-${suffix}.wav`;
+  elements.download.removeAttribute('aria-disabled');
+  updateControls();
+  renderWaves();
+  if (resume) void startPlayback();
+}
+
 function selectNoiseMode() {
   if (!clip.original) return;
-  if (elements.mode.value === 'general' || clip.isSample) {
+  resetStrength();
+  if (elements.mode.value !== 'steady' || clip.isSample) {
     void processClip(elements.mode.value, 0);
     return;
   }
@@ -199,7 +231,7 @@ function updateControls() {
   elements.mode.disabled = !clip.original;
   elements['steady-option'].disabled = (clip.original?.length ?? 0) < NOISE_PROFILE_LENGTH;
   elements['profile-controls'].hidden = !clip.original || !steady;
-  elements.method.textContent = !clip.original ? '—' : steady ? 'Spectral filtering' : 'RNNoise';
+  elements.strength.disabled = !clip.filtered;
   elements.play.disabled = !clip.original;
   elements.seek.disabled = !clip.original;
   elements.seek.max = duration() || 1;
@@ -328,6 +360,8 @@ elements.file.onchange = () => {
 };
 elements.sample.onclick = () => void loadClip();
 elements.mode.onchange = selectNoiseMode;
+elements.strength.oninput = showStrength;
+elements.strength.onchange = () => applyStrength(true);
 elements.capture.onclick = captureNoiseProfile;
 elements.dropzone.ondragover = event => {
   event.preventDefault();
