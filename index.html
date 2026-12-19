@@ -123,7 +123,7 @@
       if (location.protocol === 'file:') {
         launcher.hidden = false;
       } else {
-        import('./app.js').then(() => {
+        import('./app.js?v=4dcc0d2').then(() => {
           document.querySelector('.workspace').hidden = false;
           document.querySelector('.details').hidden = false;
         }).catch(() => {
