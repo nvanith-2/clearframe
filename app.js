@@ -34,7 +34,7 @@ async function decodeAudio(bytes) {
   try {
     decoded = await decoder.decodeAudioData(bytes);
   } catch {
-    throw new Error('This file could not be decoded. Try a supported audio format.');
+    throw new Error('Your browser could not open this audio. Try exporting it as WAV or MP3.');
   }
   if (!decoded.length || decoded.length > MAX_SECONDS * SAMPLE_RATE) {
     throw new Error('Choose an audio clip up to 90 seconds long.');
@@ -72,13 +72,7 @@ function enhance(samples, mode, profileStart, signal) {
 }
 
 function selectFile(file) {
-  if (!file) return;
-  if (!file.size || file.size > MAX_BYTES) {
-    operation?.abort();
-    status(file.size ? 'Choose a file up to 30 MB.' : 'This file is empty. Choose another recording.', true);
-    return;
-  }
-  void loadClip(file);
+  if (file) void loadClip(file);
 }
 
 function beginOperation() {
@@ -94,6 +88,7 @@ function clearEnhancement() {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = undefined;
   elements.download.removeAttribute('href');
+  elements.download.removeAttribute('download');
   elements.download.setAttribute('aria-disabled', 'true');
   elements.processing.textContent = '—';
 }
@@ -104,18 +99,25 @@ async function loadClip(file) {
   position = 0;
   version = 'original';
   clip = { original: null, cleaned: null, isSample: !file };
+  const label = file ? file.name : 'Speech with fan noise';
+  const source = file ? 'Local file' : 'Sample clip';
   clearEnhancement();
-  elements.asset.hidden = true;
+  elements['asset-name'].textContent = label;
+  elements['asset-name'].title = label;
+  elements['asset-detail'].textContent = source;
+  elements.asset.hidden = false;
   elements['repeat-warning'].hidden = true;
   elements.mode.value = 'voice';
   resetStrength();
   updateControls();
   renderWaves();
-  status(file ? `Reading ${file.name}…` : 'Loading sample clip…');
+  status(file ? 'Reading your recording…' : 'Loading sample clip…');
 
   try {
     let bytes;
     if (file) {
+      if (!file.size) throw new Error('This file is empty. Choose another recording.');
+      if (file.size > MAX_BYTES) throw new Error('This file exceeds 30 MB. Choose a smaller recording.');
       bytes = await file.arrayBuffer();
     } else {
       const response = await fetch(SAMPLE_URL, { signal });
@@ -127,11 +129,7 @@ async function loadClip(file) {
     if (signal.aborted) return;
     clip.original = file ? decoded : mixNoise(decoded, 'Fan', 0, 3502).noisy;
     clip.stem = file ? file.name.replace(/\.[^.]+$/, '') || 'audio' : 'clearframe-sample';
-    const label = file ? file.name : 'Speech with fan noise';
-    elements['asset-name'].textContent = label;
-    elements['asset-name'].title = label;
-    elements['asset-detail'].textContent = `${duration().toFixed(1)} s · ${file ? 'Local file' : 'Sample clip'}`;
-    elements.asset.hidden = false;
+    elements['asset-detail'].textContent = `${duration().toFixed(1)} s · ${source}`;
     elements['repeat-warning'].hidden = !/-(enhanced|voice-clarity)(?:\s*\(\d+\))?$/i.test(clip.stem);
     void processClip(elements.mode.value, 0);
   } catch (error) {
@@ -393,5 +391,6 @@ elements.seek.oninput = () => {
 };
 elements.original.onclick = () => selectVersion('original');
 elements.cleaned.onclick = () => selectVersion('cleaned');
+resetStrength();
+updateControls();
 new ResizeObserver(renderWaves).observe(tracks);
-void loadClip();

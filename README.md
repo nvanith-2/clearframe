@@ -10,7 +10,7 @@ Click anywhere in the **Choose audio** area or drop a recording there. Opening `
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-The ten-second demo mixes public speech with generated fan noise. Press **Play** and switch between **Original** and **Enhanced** during a quiet passage. **Voice clarity** starts at 95% strength. If speech sounds faint, try 80% to mix in more of the original. The preview and **Download WAV** both update when you release the slider. Start with the original recording each time. Filtering a previous export again can erase quiet words.
+Select **Load the sample clip** to try a ten-second recording that mixes public speech with generated fan noise. Press **Play** and switch between **Original** and **Enhanced** during a quiet passage. **Voice clarity** starts at 95% strength. If speech sounds faint, try 80% to mix in more of the original. The preview and **Download WAV** both update when you release the slider. Start with the original recording each time. Filtering a previous export again can erase quiet words.
 
 **General noise** uses the smaller RNNoise model. For a consistent fan or hum, select **Steady noise**, move the playback slider to the start of a 0.35-second stretch containing background noise alone, and select **Use noise at playhead**. Speech in the profile can be attenuated along with the noise. Clips can be up to 90 seconds and 30 MB. WAV, MP3, M4A, and FLAC decoding depend on the browser.
 
