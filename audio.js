@@ -1,6 +1,7 @@
 export const SAMPLE_RATE = 48_000;
 export const FRAME_SIZE = 480;
 export const PRE_ROLL = SAMPLE_RATE * 0.4;
+export const NOISE_PROFILE_LENGTH = SAMPLE_RATE * 0.35;
 export const NOISE_TYPES = ['Fan', 'Typing', 'Traffic'];
 
 export function mixNoise(speech, kind, targetSnr, seed) {

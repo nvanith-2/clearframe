@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button:disabled, a[aria-disabled="true"] { cursor: default; }
 a { color: inherit; }
@@ -62,7 +62,13 @@ h2 { margin: 0; font-size: 19px; line-height: 1.25; letter-spacing: -.033em; }
 .text-button { border: 0; background: transparent; padding: 5px 0; margin-top: 8px; color: var(--green); font-size: 12px; font-weight: 700; text-align: left; }
 .text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .text-button span { padding-left: 3px; }
-.feedback { margin: 3px 0 0; min-height: 16px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.mode-settings { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; padding-block: 10px 3px; }
+.mode-settings label { font-size: 12px; font-weight: 650; }
+.mode-settings select { padding: 6px 8px; min-height: 32px; border: 1px solid #c8d6cb; border-radius: 7px; color: var(--deep-green); background: var(--surface); font-size: 12px; }
+.profile-controls { display: grid; justify-items: start; gap: 7px; margin: 4px 0 10px; }
+.profile-controls p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.profile-controls .button { min-height: 30px; padding: 4px 8px; font-size: 11px; }
+.feedback { margin: 6px 0 0; min-height: 16px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .feedback[data-error="true"] { color: #9a362c; }
 
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

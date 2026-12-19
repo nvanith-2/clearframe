@@ -44,6 +44,17 @@
             </div>
           </div>
           <button class="text-button" id="sample" type="button">Load the sample clip <span aria-hidden="true">↗</span></button>
+          <div class="mode-settings">
+            <label for="mode">Noise reduction</label>
+            <select id="mode" disabled>
+              <option value="general">General noise</option>
+              <option value="steady" id="steady-option">Steady noise</option>
+            </select>
+          </div>
+          <div class="profile-controls" id="profile-controls" hidden>
+            <p id="profile-help">Move the playback slider to the start of a 0.35-second stretch with background noise alone.</p>
+            <button class="button outline" id="capture" type="button" aria-describedby="profile-help">Use noise at playhead</button>
+          </div>
           <p class="feedback" role="status" id="status"></p>
         </section>
 
@@ -71,7 +82,7 @@
             <button class="play" id="play" type="button" aria-label="Play" disabled><span class="icon icon-play" aria-hidden="true"></span></button>
             <div class="position">
               <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled>
-              <div class="times" aria-hidden="true"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+              <div class="times" aria-hidden="true"><span id="elapsed">0:00.0</span><span id="duration">0:00.0</span></div>
             </div>
             <div class="switch" role="group" aria-label="Audio version">
               <button id="original" type="button" aria-pressed="true" disabled>Original</button>
@@ -82,7 +93,7 @@
       </div>
 
       <div class="details" aria-label="Processing details">
-        <div><span>Model</span><strong>RNNoise</strong></div>
+        <div><span>Method</span><strong id="method">—</strong></div>
         <div><span>Processing time</span><strong id="processing">—</strong></div>
         <div><span>Output format</span><strong>48 kHz mono WAV</strong></div>
       </div>

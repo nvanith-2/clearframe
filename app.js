@@ -1,4 +1,4 @@
-import { encodeWav, mixNoise, SAMPLE_RATE } from './audio.js';
+import { encodeWav, mixNoise, NOISE_PROFILE_LENGTH, SAMPLE_RATE } from './audio.js';
 
 const MAX_SECONDS = 90;
 const MAX_BYTES = 30_000_000;
@@ -8,6 +8,7 @@ const elements = Object.fromEntries([
   'file', 'choose', 'sample', 'dropzone', 'asset', 'asset-name', 'asset-detail', 'status',
   'play', 'seek', 'elapsed', 'duration', 'original', 'cleaned', 'download', 'processing',
   'original-wave', 'cleaned-wave', 'original-track', 'cleaned-track',
+  'mode', 'steady-option', 'profile-controls', 'capture', 'method',
 ].map(id => [id, document.getElementById(id)]));
 const tracks = document.querySelector('.tracks');
 
@@ -47,7 +48,7 @@ async function decodeAudio(bytes) {
   return mono;
 }
 
-function enhance(samples, signal) {
+function enhance(samples, mode, profileStart, signal) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./denoise.worker.js', import.meta.url), { type: 'module' });
     const cancel = () => finish(reject, signal.reason);
@@ -65,7 +66,7 @@ function enhance(samples, signal) {
     };
     worker.onerror = () => finish(reject, new Error('The audio processor could not start. Reload the page and try again.'));
     const buffer = samples.slice().buffer;
-    worker.postMessage(buffer, [buffer]);
+    worker.postMessage({ buffer, mode, profileStart }, [buffer]);
   });
 }
 
@@ -78,19 +79,30 @@ function selectFile(file) {
   void loadClip(file);
 }
 
-async function loadClip(file) {
+function beginOperation() {
   operation?.abort();
-  const { signal } = operation = new AbortController();
-  stopPlayback();
-  position = 0;
-  version = 'original';
-  clip = { original: null, cleaned: null };
+  operation = new AbortController();
+  return operation.signal;
+}
+
+function clearEnhancement() {
+  clip.cleaned = null;
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = undefined;
   elements.download.removeAttribute('href');
   elements.download.setAttribute('aria-disabled', 'true');
   elements.processing.textContent = '—';
+}
+
+async function loadClip(file) {
+  const signal = beginOperation();
+  stopPlayback();
+  position = 0;
+  version = 'original';
+  clip = { original: null, cleaned: null, isSample: !file };
+  clearEnhancement();
   elements.asset.hidden = true;
+  elements.mode.value = clip.isSample ? 'steady' : 'general';
   updateControls();
   renderWaves();
   status(file ? 'Reading audio…' : 'Loading sample clip…');
@@ -108,24 +120,41 @@ async function loadClip(file) {
     const decoded = await decodeAudio(bytes);
     if (signal.aborted) return;
     clip.original = file ? decoded : mixNoise(decoded, 'Fan', 0, 3502).noisy;
+    clip.stem = file ? file.name.replace(/\.[^.]+$/, '') || 'audio' : 'clearframe-sample';
     const label = file ? file.name : 'Speech with fan noise';
     elements['asset-name'].textContent = label;
     elements['asset-name'].title = label;
     elements['asset-detail'].textContent = `${duration().toFixed(1)} s · ${file ? 'Local file' : 'Sample clip'}`;
     elements.asset.hidden = false;
-    updateControls();
-    renderWaves();
-    status('Removing background noise…');
+    void processClip(elements.mode.value, 0);
+  } catch (error) {
+    if (!signal.aborted) status(error.message || 'Could not read this audio.', true);
+  }
+}
 
-    const result = await enhance(clip.original, signal);
+function resetProcessing() {
+  const signal = beginOperation();
+  stopPlayback();
+  version = 'original';
+  clearEnhancement();
+  updateControls();
+  renderWaves();
+  return signal;
+}
+
+async function processClip(mode, profileStart) {
+  const signal = resetProcessing();
+  status('Removing background noise…');
+  try {
+    const result = await enhance(clip.original, mode, profileStart, signal);
     if (signal.aborted) return;
     clip.cleaned = result.samples;
     elements.processing.textContent = result.elapsed < 1000
       ? `${Math.round(result.elapsed)} ms` : `${(result.elapsed / 1000).toFixed(2)} s`;
-    const stem = file ? file.name.replace(/\.[^.]+$/, '') : 'clearframe-sample';
+    const suffix = mode === 'steady' ? 'steady-enhanced' : 'enhanced';
     downloadUrl = URL.createObjectURL(new Blob([encodeWav(clip.cleaned)], { type: 'audio/wav' }));
     elements.download.href = downloadUrl;
-    elements.download.download = `${stem || 'audio'}-enhanced.wav`;
+    elements.download.download = `${clip.stem}-${suffix}.wav`;
     elements.download.removeAttribute('aria-disabled');
     updateControls();
     renderWaves();
@@ -135,16 +164,41 @@ async function loadClip(file) {
   }
 }
 
+function selectNoiseMode() {
+  if (!clip.original) return;
+  if (elements.mode.value === 'general' || clip.isSample) {
+    void processClip(elements.mode.value, 0);
+    return;
+  }
+  resetProcessing();
+  status('Choose a noise-only section to start.');
+}
+
+function captureNoiseProfile() {
+  const time = player ? context.currentTime - player.startedAt : position;
+  const profileStart = Math.max(0, Math.round(time * SAMPLE_RATE));
+  if (!clip.original || profileStart + NOISE_PROFILE_LENGTH > clip.original.length) {
+    status('Move the playback slider earlier so at least 0.35 seconds remain.', true);
+    return;
+  }
+  void processClip('steady', profileStart);
+}
+
 function duration() {
   return (clip.original?.length ?? 0) / SAMPLE_RATE;
 }
 
 function timestamp(seconds) {
-  const full = Math.floor(seconds);
-  return `${Math.floor(full / 60)}:${String(full % 60).padStart(2, '0')}`;
+  const tenths = Math.floor(seconds * 10);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
 }
 
 function updateControls() {
+  const steady = elements.mode.value === 'steady';
+  elements.mode.disabled = !clip.original;
+  elements['steady-option'].disabled = (clip.original?.length ?? 0) < NOISE_PROFILE_LENGTH;
+  elements['profile-controls'].hidden = !clip.original || !steady;
+  elements.method.textContent = !clip.original ? '—' : steady ? 'Spectral filtering' : 'RNNoise';
   elements.play.disabled = !clip.original;
   elements.seek.disabled = !clip.original;
   elements.seek.max = duration() || 1;
@@ -273,6 +327,8 @@ elements.file.onchange = () => {
   elements.file.value = '';
 };
 elements.sample.onclick = () => void loadClip();
+elements.mode.onchange = selectNoiseMode;
+elements.capture.onclick = captureNoiseProfile;
 elements.dropzone.ondragover = event => {
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
