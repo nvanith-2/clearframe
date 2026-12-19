@@ -5,7 +5,7 @@ const MAX_BYTES = 30_000_000;
 const SAMPLE_URL = new URL('./samples/speech-32.wav', import.meta.url);
 
 const elements = Object.fromEntries([
-  'file', 'choose', 'sample', 'dropzone', 'asset', 'asset-name', 'asset-detail', 'status',
+  'file', 'sample', 'dropzone', 'asset', 'asset-name', 'asset-detail', 'status',
   'play', 'seek', 'elapsed', 'duration', 'original', 'cleaned', 'download', 'processing',
   'original-wave', 'cleaned-wave', 'original-track', 'cleaned-track',
   'mode', 'steady-option', 'profile-controls', 'capture', 'method',
@@ -72,8 +72,9 @@ function enhance(samples, mode, profileStart, signal) {
 
 function selectFile(file) {
   if (!file) return;
-  if (file.size > MAX_BYTES) {
-    status('Choose a file smaller than 30 MB.', true);
+  if (!file.size || file.size > MAX_BYTES) {
+    operation?.abort();
+    status(file.size ? 'Choose a file up to 30 MB.' : 'This file is empty. Choose another recording.', true);
     return;
   }
   void loadClip(file);
@@ -105,7 +106,7 @@ async function loadClip(file) {
   elements.mode.value = clip.isSample ? 'steady' : 'general';
   updateControls();
   renderWaves();
-  status(file ? 'Reading audio…' : 'Loading sample clip…');
+  status(file ? `Reading ${file.name}…` : 'Loading sample clip…');
 
   try {
     let bytes;
@@ -321,7 +322,6 @@ function drawWave(canvas, samples, peak, color) {
   }
 }
 
-elements.choose.onclick = () => elements.file.click();
 elements.file.onchange = () => {
   selectFile(elements.file.files[0]);
   elements.file.value = '';

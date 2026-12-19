@@ -11,7 +11,7 @@
   <body>
     <header class="topbar">
       <div class="shell topbar-inner">
-        <a href="./" class="wordmark" aria-label="Clearframe home">
+        <a href="./index.html" class="wordmark" aria-label="Clearframe home">
           <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           Clearframe
         </a>
@@ -26,16 +26,22 @@
         <p class="description">Clean up a speech recording, listen to the difference, and download the enhanced audio.</p>
       </section>
 
-      <div class="workspace">
+      <section id="launcher" class="panel" hidden>
+        <h2>Open Clearframe to choose a recording</h2>
+        <p class="description" id="launch-message">Audio processing needs the web app. Your recording stays on this device.</p>
+        <a class="button primary" href="https://nvanith-2.github.io/clearframe/">Open Clearframe</a>
+      </section>
+
+      <div class="workspace" hidden>
         <section class="panel source" aria-labelledby="source-title">
           <h2 id="source-title">Source audio</h2>
-          <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden>
-          <div class="dropzone" id="dropzone">
+          <label class="dropzone" id="dropzone" for="file">
+            <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" aria-labelledby="choose" aria-describedby="limits">
             <span class="upload-symbol" aria-hidden="true">↑</span>
-            <button class="button outline" id="choose" type="button">Choose audio</button>
-            <p>or drop a recording here</p>
-            <p class="limits">WAV, MP3, M4A, FLAC<br>Up to 90 seconds and 30 MB</p>
-          </div>
+            <span class="button outline" id="choose">Choose audio</span>
+            <span class="drop-hint">or drop a recording here</span>
+            <span class="limits" id="limits">WAV, MP3, M4A, FLAC<br>Up to 90 seconds and 30 MB</span>
+          </label>
           <div class="asset" id="asset" hidden>
             <span class="file-symbol" aria-hidden="true">♫</span>
             <div class="asset-copy">
@@ -92,7 +98,7 @@
         </section>
       </div>
 
-      <div class="details" aria-label="Processing details">
+      <div class="details" aria-label="Processing details" hidden>
         <div><span>Method</span><strong id="method">—</strong></div>
         <div><span>Processing time</span><strong id="processing">—</strong></div>
         <div><span>Output format</span><strong>48 kHz mono WAV</strong></div>
@@ -104,6 +110,20 @@
       <span>Sample speech from <a href="https://www.openslr.org/12">LibriSpeech</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
       <a href="https://github.com/xiph/rnnoise">About RNNoise <span aria-hidden="true">↗</span></a>
     </footer>
-    <script type="module" src="app.js"></script>
+    <script>
+      const launcher = document.getElementById('launcher');
+      if (location.protocol === 'file:') {
+        launcher.hidden = false;
+      } else {
+        import('./app.js').then(() => {
+          document.querySelector('.workspace').hidden = false;
+          document.querySelector('.details').hidden = false;
+        }).catch(() => {
+          document.getElementById('launch-message').textContent =
+            'Clearframe could not start. Check your connection and reload the page.';
+          launcher.hidden = false;
+        });
+      }
+    </script>
   </body>
 </html>

@@ -4,7 +4,7 @@ Clearframe removes background noise from speech recordings. General Noise uses p
 
 ## Run the demo
 
-From this directory, run the following command and open [the local demo](http://127.0.0.1:8765/).
+Click anywhere in the **Choose audio** area or drop a recording there. Opening `index.html` directly gives you a link to the hosted app. To run the local code, start a server from this directory and open [the local demo](http://127.0.0.1:8765/).
 
 ```bash
 python3 -m http.server 8765 --bind 127.0.0.1
