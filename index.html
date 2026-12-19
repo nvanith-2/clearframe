@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5ef">
+    <meta name="description" content="Remove background noise from a speech recording with RNNoise, right in your browser.">
+    <title>Clearframe — AI audio noise remover</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="shell topbar-inner">
+        <a href="./" class="wordmark" aria-label="Clearframe home">
+          <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          Clearframe
+        </a>
+        <span class="privacy"><span class="icon icon-lock" aria-hidden="true"></span> Audio stays on your device</span>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="intro" aria-labelledby="title">
+        <p class="category">AI audio noise remover</p>
+        <h1 id="title">Keep the voice.<br> <em>Cut the noise.</em></h1>
+        <p class="description">Clean up a speech recording, listen to the difference, and download the enhanced audio.</p>
+      </section>
+
+      <div class="workspace">
+        <section class="panel source" aria-labelledby="source-title">
+          <h2 id="source-title">Source audio</h2>
+          <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.flac" hidden>
+          <div class="dropzone" id="dropzone">
+            <span class="upload-symbol" aria-hidden="true">↑</span>
+            <button class="button outline" id="choose" type="button">Choose audio</button>
+            <p>or drop a recording here</p>
+            <p class="limits">WAV, MP3, M4A, FLAC<br>Up to 90 seconds and 30 MB</p>
+          </div>
+          <div class="asset" id="asset" hidden>
+            <span class="file-symbol" aria-hidden="true">♫</span>
+            <div class="asset-copy">
+              <p class="asset-name" id="asset-name"></p>
+              <p class="asset-detail" id="asset-detail"></p>
+            </div>
+          </div>
+          <button class="text-button" id="sample" type="button">Load the sample clip <span aria-hidden="true">↗</span></button>
+          <p class="feedback" role="status" id="status"></p>
+        </section>
+
+        <section class="panel comparison" aria-labelledby="comparison-title">
+          <div class="panel-heading">
+            <div>
+              <h2 id="comparison-title">Compare audio</h2>
+              <p>Switch versions to hear the same moment.</p>
+            </div>
+            <a class="button primary" id="download" role="link" aria-disabled="true"><span aria-hidden="true">↓</span> Download WAV</a>
+          </div>
+
+          <div class="tracks" aria-hidden="true">
+            <div class="track" id="original-track" data-active="true">
+              <div class="track-label"><span class="track-dot"></span> Original</div>
+              <div class="wave"><canvas id="original-wave"></canvas><div class="playhead"></div></div>
+            </div>
+            <div class="track" id="cleaned-track">
+              <div class="track-label"><span class="track-dot"></span> Enhanced</div>
+              <div class="wave"><canvas id="cleaned-wave"></canvas><div class="playhead"></div></div>
+            </div>
+          </div>
+
+          <div class="transport">
+            <button class="play" id="play" type="button" aria-label="Play" disabled><span class="icon icon-play" aria-hidden="true"></span></button>
+            <div class="position">
+              <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled>
+              <div class="times" aria-hidden="true"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+            </div>
+            <div class="switch" role="group" aria-label="Audio version">
+              <button id="original" type="button" aria-pressed="true" disabled>Original</button>
+              <button id="cleaned" type="button" aria-pressed="false" disabled>Enhanced</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="details" aria-label="Processing details">
+        <div><span>Model</span><strong>RNNoise</strong></div>
+        <div><span>Processing time</span><strong id="processing">—</strong></div>
+        <div><span>Output format</span><strong>48 kHz mono WAV</strong></div>
+      </div>
+      <noscript><p>Enable JavaScript to process and play audio.</p></noscript>
+    </main>
+
+    <footer class="shell footer">
+      <span>Sample speech from <a href="https://www.openslr.org/12">LibriSpeech</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+      <a href="https://github.com/xiph/rnnoise">About RNNoise <span aria-hidden="true">↗</span></a>
+    </footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

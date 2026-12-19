@@ -1,0 +1,9 @@
+{
+  "name": "clearframe-audio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "benchmark": "node scripts/benchmark.js",
+    "test": "node --test"
+  }
+}
